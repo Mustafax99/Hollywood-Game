@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hollywood Actor Sim</title>
+  <style>
+    body {
+      font-family: -apple-system, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    #stats {
+      display: flex;
+      gap: 16px;
+      font-size: 14px;
+      opacity: 0.8;
+      margin-bottom: 24px;
+    }
+    #story {
+      font-size: 18px;
+      line-height: 1.6;
+      margin-bottom: 32px;
+      white-space: pre-wrap;
+    }
+    button {
+      display: block;
+      width: 100%;
+      padding: 16px;
+      margin-bottom: 12px;
+      font-size: 17px;
+      background: #16213e;
+      color: #eee;
+      border: 1px solid #0f3460;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    button:active {
+      background: #0f3460;
+    }
+  </style>
+</head>
+<body>
+  <div id="stats">
+    <span id="age">Age: 22</span>
+    <span id="money">$: 5000</span>
+    <span id="rep">Rep: 0</span>
+  </div>
+  <div id="story"></div>
+  <div id="choices"></div>
+
+  <script>
+    // ---- GAME STATE ----
+    const state = {
+      age: 22,
+      money: 5000,
+      reputation: 0,
+      scene: 'start'
+    };
+
+    // ---- STORY SCENES ----
+    const scenes = {
+      start: {
+        text: "You just moved to Los Angeles with a dream. Your agent calls: an open casting for a small indie film tomorrow.\n\nWhat do you do?",
+        choices: [
+          { label: "Go to the audition", next: 'audition' },
+          { label: "Skip it, practice acting instead", next: 'practice' }
+        ]
+      },
+      audition: {
+        text: "You arrive at the audition. The director barely looks up. You deliver your lines. There's a long silence...\n\nThen: 'Not bad. We'll call you.'",
+        choices: [
+          { label: "Celebrate with a drink ($200)", next: 'start', effect: { money: -200, reputation: 1 } },
+          { label: "Go home and sleep", next: 'start', effect: { money: 0, reputation: 0 } }
+        ]
+      },
+      practice: {
+        text: "You spend the day practicing monologues in your apartment. Your neighbor bangs on the wall. But you feel sharper.",
+        choices: [
+          { label: "Keep going", next: 'start', effect: { reputation: 2 } }
+        ]
+      }
+    };
+
+    // ---- RENDER ----
+    function render() {
+      const scene = scenes[state.scene];
+      document.getElementById('story').textContent = scene.text;
+      document.getElementById('age').textContent = 'Age: ' + state.age;
+      document.getElementById('money').textContent = '$: ' + state.money;
+      document.getElementById('rep').textContent = 'Rep: ' + state.reputation;
+
+      const choicesDiv = document.getElementById('choices');
+      choicesDiv.innerHTML = '';
+
+      scene.choices.forEach(choice => {
+        const btn = document.createElement('button');
+        btn.textContent = choice.label;
+        btn.onclick = () => {
+          if (choice.effect) {
+            if (choice.effect.money) state.money += choice.effect.money;
+            if (choice.effect.reputation) state.reputation += choice.effect.reputation;
+          }
+          state.scene = choice.next;
+          render();
+        };
+        choicesDiv.appendChild(btn);
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
