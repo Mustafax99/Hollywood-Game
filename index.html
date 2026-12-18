@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Action! A Hollywood Acting Sim</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Action!">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e1a2b">
+<style>
+:root{--bg:#0e1a2b;--panel:#15253b;--ink:#e8e4da;--dim:#8fa0b8;--red:#d6423a;--gold:#e9b949;--ok:#5fbf8f;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Courier New",ui-monospace,monospace}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{padding:10px 14px 8px;border-bottom:2px solid var(--red);background:var(--panel)}
+.t{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+.t b{color:var(--gold);font-weight:700}
+.st{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
+.st div{font-size:11px;color:var(--dim)}
+.st span{display:block;color:var(--ink);font-size:13px;font-weight:700}
+.bar{height:3px;background:#24364f;margin-top:2px}.bar i{display:block;height:100%;background:var(--gold)}
+#log{flex:1;overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch}
+#log p{margin:0 0 12px;max-width:62ch}
+.you{color:var(--gold)}.bad{color:var(--red)}.good{color:var(--ok)}.sc{color:var(--dim);text-transform:none;font-style:italic}
+.h{font-size:22px;font-weight:700;letter-spacing:.5px;margin-bottom:10px!important}
+#btns{padding:10px 12px 14px;display:grid;gap:8px;border-top:1px solid #24364f;background:var(--panel);max-height:48dvh;overflow-y:auto}
+button,input{font:inherit}
+button{padding:13px 14px;border:1px solid #31496b;background:#1b2f4a;color:var(--ink);text-align:left;border-radius:6px;min-height:46px}
+button:active{background:var(--red);border-color:var(--red)}
+input{width:100%;padding:12px;background:#0b1422;color:var(--ink);border:1px solid #31496b;border-radius:6px}
+@media(prefers-reduced-motion:no-preference){#log p{animation:f .25s ease-out}@keyframes f{from{opacity:0}to{opacity:1}}}
+</style>
+</head>
+<body>
+<header>
+ <div class="t"><span id="when">ACTION!</span><b id="tier">Unknown</b></div>
+ <div class="st" id="st"></div>
+</header>
+<main id="log"></main>
+<div id="btns"></div>
+<script>
+const $=id=>document.getElementById(id),R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),P=a=>a[R(0,a.length-1)],C=(v,a=0,b=100)=>Math.max(a,Math.min(b,v)),$$=n=>"$"+Math.round(n).toLocaleString("en-US");
+const MO=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],TN=["Unknown","Working actor","Rising","A name","A-lister"],RENT=1800,KEY="hollywood-sim-v1";
+let S;
+const when=()=>MO[S.m%12]+" "+(2027+Math.floor(S.m/12));
+const tier=()=>S.fame>=90?4:S.fame>=60?3:S.fame>=35?2:S.fame>=12?1:0;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function say(t,c){const p=document.createElement("p");p.innerHTML=t;if(c)p.className=c;$("log").appendChild(p);$("log").scrollTop=1e9}
+function ask(o){const b=$("btns");b.innerHTML="";o.forEach(x=>{const e=document.createElement("button");e.textContent=x[0];e.onclick=()=>{if(x[2]!==0)say("› "+x[0],"you");x[1]()};b.appendChild(e)})}
+function hud(){if(!S)return;S.cash=Math.round(S.cash);["craft","fame","rep","stress"].forEach(k=>S[k]=C(S[k]));$("when").textContent=when();$("tier").textContent=TN[tier()]+(S.agent?" · "+S.agent.n:"");
+ const f=(l,v,m)=>`<div>${l}<span>${v}</span>${m?`<div class="bar"><i style="width:${m}%"></i></div>`:""}</div>`;
+ $("st").innerHTML=f("Cash",$$(S.cash).replace("-$","−$"))+f("Fame",S.fame,S.fame)+f("Craft",S.craft,S.craft)+f("Rep",S.rep,S.rep)+f("Stress",S.stress,S.stress)}
+
+/* ---------- content: real companies, fictional people ---------- */
+const AG=[{n:"Studio City boutique",req:12,l:1,who:"Dana Reyes"},{n:"Paradigm",req:32,l:2,who:"Marcus Bell"},{n:"UTA",req:52,l:3,who:"Elena Voss"},{n:"WME",req:70,l:3,who:"Jun Park"},{n:"CAA",req:82,l:4,who:"Sal Pruitt"}];
+const POOL=[
+{t:"Regional car-dealer commercial",co:"a Culver City ad agency",ty:"commercial",tr:0,pay:1800,fa:1,pr:0,d:34,mo:1},
+{t:"USC thesis film “Salt Lake”",co:"USC School of Cinematic Arts",ty:"indie",tr:0,pay:0,fa:1,pr:10,d:30,mo:1},
+{t:"Co-star on a network procedural",co:"NBC",ty:"tv",tr:0,pay:4200,fa:2,pr:0,d:50,mo:1},
+{t:"Recurring role, streaming dramedy",co:"Hulu",ty:"tv",tr:1,pay:18000,fa:6,pr:6,d:58,mo:3},
+{t:"Day player in a horror breakout",co:"A24",ty:"indie",tr:1,pay:6000,fa:5,pr:14,d:60,mo:1},
+{t:"Off-Broadway two-hander",co:"Playwrights Horizons",ty:"stage",tr:1,pay:2500,fa:3,pr:18,d:58,mo:3},
+{t:"Supporting lead, limited series",co:"Netflix",ty:"tv",tr:2,pay:90000,fa:11,pr:8,d:68,mo:4},
+{t:"Sundance drama lead",co:"Focus Features",ty:"indie",tr:2,pay:40000,fa:9,pr:22,d:72,mo:2},
+{t:"Villain in a summer tentpole",co:"Warner Bros.",ty:"film",tr:2,pay:250000,fa:14,pr:0,d:75,mo:4},
+{t:"Lead in a prestige biopic",co:"Universal Pictures",ty:"film",tr:3,pay:1500000,fa:15,pr:28,d:82,mo:4},
+{t:"Franchise lead",co:"Walt Disney Studios",ty:"film",tr:3,pay:3000000,fa:18,pr:0,d:82,mo:6},
+{t:"A legendary director’s final film",co:"Paramount Pictures",ty:"film",tr:4,pay:8000000,fa:12,pr:34,d:88,mo:5},
+{t:"Awards-season limited series",co:"Apple TV+",ty:"tv",tr:4,pay:5000000,fa:10,pr:30,d:86,mo:5}];
+const ROOM={commercial:"A windowless room in Burbank. A client in a quarter-zip says, “Can you sell it, but also, like, not sell it?”",stage:"A bare rehearsal hall in Midtown. The director sips cold coffee and says nothing for a long, long time.",tv:"A casting office on a studio lot. The casting director’s assistant reads opposite you, eyes on a phone.",indie:"A converted garage in Silver Lake. The director, nervous and hopeful, says, “Don’t act it. Just be it.”",film:"A conference room at the studio. Six executives and one director stare at you. A bowl of untouched almonds sits between you."};
+const REJ=["“We’re going a different direction.”","“You were great. We went younger.”","“You were great. We went older.”","“Loved you. The studio wants a name.”","Silence. Then your agent’s email: “Pass, but they like you.”"];
+
+/* ---------- start ---------- */
+function intro(){
+ $("log").innerHTML="";let has=false;try{has=!!localStorage.getItem(KEY)}catch(e){}
+ say("ACTION!","h");
+ say("Los Angeles. Rent is $1,800. The industry is brutal, the studios are real, and every person you meet is made up. Climb from unknown to A-lister, or win an Oscar. Run out of money or sanity and you’re headed home.","sc");
+ const o=[["New career",newGame,0]];if(has)o.unshift(["Continue",()=>{S=JSON.parse(localStorage.getItem(KEY));say("Back to set. It’s "+when()+".");hub()},0]);ask(o)}
+function newGame(){
+ say("Who are you?");$("btns").innerHTML=`<input id="nm" placeholder="Your name" maxlength="24" autocomplete="off"><button id="go">Start</button>`;
+ $("go").onclick=()=>{const n=$("nm").value.trim()||"Jordan Hale";say("› "+n,"you");bg(n)}}
+function bg(n){
+ say("Where did you come from?");
+ const B=[["Drama school grad (strong craft, thin wallet)",{craft:42,rep:6,fame:0,cash:2000}],["Chicago theater kid (craft and connections)",{craft:36,rep:12,fame:0,cash:3000}],["Influencer turned actor (famous, unpolished)",{craft:20,rep:4,fame:10,cash:4000}],["Ex-athlete with a trust fund (cash, hustle)",{craft:26,rep:6,fame:3,cash:7000}]];
+ ask(B.map(b=>[b[0],()=>{S=Object.assign({n,m:0,stress:10,agent:null,cr:[],noms:0},b[1]);say("You land at LAX with two bags and a headshot. Welcome to Los Angeles, "+n+".");hud();save();hub()}]))}
+
+/* ---------- loop ---------- */
+function hub(){hud();say("— "+when()+" —","sc");
+ const o=[["Audition",aud],["Acting class ($300)",()=>{if(S.cash<300)return say("You can’t afford it.","bad"),hub();S.cash-=300;S.craft+=R(2,4);S.stress+=4;say("Your coach makes you cry on purpose. It works.","good");turn()}],
+ ["Network (cheap drinks, expensive smiles)",net],["Work a shift (+$1,400)",()=>{S.cash+=1400;S.stress+=8;say(P(["You wait tables at a Hollywood Boulevard bistro. A man you almost recognize tips 8 percent.","Rideshare shift. Your passenger is on a pilot-season call and says, “No, they love him.”","Catering a wrap party for a show you auditioned for."]));turn()}],
+ ["Rest",()=>{S.stress-=25;say("You turn your phone off. Real sleep, real food.","good");turn()}],
+ [S.agent?"Call your agent":"Hunt for an agent",agent],["Career & credits",cred]];ask(o)}
+function tick(){S.m++;S.cash-=RENT;S.stress-=2;if(S.m%12==0)say("New Year. "+(2027+S.m/12)+" begins.","sc")}
+function turn(){tick();hud();if(chk())return;save();
+ if(Math.random()<.45){const e=P(EV);say(e[0]);ask(e[1])}else hub()}
+function chk(){
+ if(S.cash<-3000)return end("Foreclosed on the dream","The landlord changes the locks. You drive home with a trunk full of headshots. Los Angeles will forget you by Tuesday, but you tried.");
+ if(S.stress>=100)return end("Burned out","You can’t get out of bed. You walk away from acting before it walks away from you. There is no shame in this, only rest.");
+ if(S.fame>=95)return end("Above the title","Your name sits above the title on a billboard on Sunset. The kid from the audition waiting room is now the one they cast first. You made it.");
+ if(S.m>=240)return end("Twenty years in","The business had its way with you. You’re still working, still here, still in the room. In Hollywood, that counts as a career.");return false}
+function end(t,b){hud();$("btns").innerHTML="";say("THE END: "+t,"h");say(b);say(`Final: ${TN[tier()]}, fame ${S.fame}, ${S.cr.length} credits, ${S.noms} Oscar nominations.`,"sc");try{localStorage.removeItem(KEY)}catch(e){}ask([["Play again",intro,0]]);return true}
+
+/* ---------- actions ---------- */
+function net(){S.stress+=3;S.rep+=R(2,4);const w=P(["a casting workshop at the Hollywood Roosevelt","a SAG-AFTRA mixer","an industry party in the hills","a Sundance-bound screening"]);say("You work the room at "+w+".");
+ if(Math.random()<.4){const x=P(["casting director Marcus Bell","producer Elena Voss","director Jun Park","manager Sal Pruitt"]);S.rep+=R(3,6);say("You end up talking to "+x+" for twenty minutes. Your name sticks.","good")}turn()}
+function cred(){say(S.cr.length?S.cr.map(c=>"• "+c).join("<br>"):"No credits yet. Everyone starts here.","sc");ask([["Back",hub,0]])}
+function agent(){
+ if(S.agent){const l=S.agent.l;if(S.fame>=S.agent.l*18&&S.rep>40){const nx=AG.find(a=>a.l>l&&S.rep>=a.req-8);if(nx)return say("A bigger agency, "+nx.n+", wants to talk to you. "+nx.who+" slides across a contract.","good"),ask([["Sign with "+nx.n,()=>{S.agent=nx;S.rep+=4;say("Signed. New agency, new lunch table.","good");hub()}],["Stay loyal to "+S.agent.n,()=>{S.rep+=2;hub()}]])}
+  say(S.agent.who+" at "+S.agent.n+" says, “Keep booking. I’ll keep pushing.”","sc");return ask([["Back",hub,0]])}
+ const t=AG.filter(a=>a.l>(S.agent?S.agent.l:0)&&S.rep+S.craft/2+R(0,25)>=a.req);
+ if(!t.length){S.stress+=5;say("You send twenty emails and a reel. You hear back from one assistant: “We’re not taking new clients.”","bad");return turn()}
+ const a=t[t.length-1];say(a.who+" at "+a.n+" watches your reel and says, “Let’s do lunch.”","good");S.agent=a;S.rep+=5;turn()}
+
+/* ---------- auditions ---------- */
+function aud(){
+ const tr=tier(),hi=Math.min(4,tr+(S.agent?1:0)),lo=Math.max(0,tr-1);
+ let c=POOL.filter(p=>p.tr>=lo&&p.tr<=hi);const o=[];while(o.length<3&&c.length)o.push(c.splice(R(0,c.length-1),1)[0]);
+ say(S.agent?S.agent.who+" sent over three auditions:":"No agent, so you hunt on Backstage and cold-call casting offices. Three options:","sc");
+ ask(o.map(p=>[p.t+" ("+p.co+", "+(p.pay?$$(p.pay):"unpaid")+")",()=>rnd(p,1)]).concat([["Back",hub,0]]))}
+function rnd(p,n){
+ say(n==1?ROOM[p.ty]||ROOM.tv:"Callback. The director pairs you with another actor for a chemistry read. Everyone is suddenly very quiet.","sc");
+ const go=m=>{const s=S.craft*.55+S.rep*.2+S.fame*.15-S.stress*.2+R(0,40)+m;
+  if(s>=p.d-4){if(n==1){say("They thank you warmly. Two days later: a callback.","good");rnd(p,2)}else book(p)}
+  else{S.stress+=5;S.rep+=1;say(P(REJ),"bad");turn()}};
+ ask([["Play it safe",()=>go(8)],["Take a big swing",()=>go(R(-12,24))],["Ask the director a sharp question",()=>{S.rep+=1;go(5)}]])}
+function book(p){
+ say("The call comes in. You got it: <b>"+p.t+"</b> at "+p.co+".","good");S.cash+=p.pay;
+ for(let i=0;i<p.mo;i++)tick();S.stress+=p.mo*3+3;S.craft+=R(1,3);
+ const q=S.craft*.6+R(0,40)+p.pr,f=Math.round(p.fa*(.4+q/80));
+ say(q>=85?"Critics are ecstatic. You’re the best thing in it.":q>=62?"Solid reviews. People remember you.":"Mixed notices. The project disappears quietly.",q>=62?"good":"bad");
+ S.fame+=f;S.rep+=Math.round(f/2);if(f>0)say("Fame +"+f,"sc");
+ S.cr.push(p.t+" ("+p.co+", "+when()+")");
+ if(p.pr>=20&&q>=82&&tier()>=1){S.noms++;say("<b>Oscar nomination.</b> The phone doesn’t stop ringing.","good");S.fame+=6;
+  if(Math.random()<.35)return end("Oscar winner","“And the Oscar goes to…” Your name. You walk up to the stage, a trophy in your hands, and a career that no one can take away.")}
+ hud();if(chk())return;save();hub()}
+
+/* ---------- life events ---------- */
+const EV=[
+["Your scene-partner’s tape goes viral. You’re in it, mid-sob.",[["Lean in and repost",()=>{S.fame+=3;S.rep+=2;S.stress+=5;hub()}],["Ignore it",()=>{S.stress-=3;hub()}]]],
+["Your transmission dies on the 405.",[["Pay for the repair ($1,800)",()=>{S.cash-=1800;hub()}],["Take the bus for a month",()=>{S.stress+=10;S.rep-=2;hub()}]]],
+["A friend asks you to join a self-funded web series.",[["Do it (−$300)",()=>{S.cash-=300;S.craft+=3;S.stress+=6;hub()}],["Pass politely",()=>hub()]]],
+["Rumor: Paramount is seeing unknowns tomorrow morning.",[["Show up at 5 a.m.",()=>{S.rep+=2;S.stress+=4;S.fame+=1;hub()}],["Sleep in",()=>{S.stress-=4;hub()}]]],
+["A photographer catches you leaving the Chateau Marmont at 2 a.m.",[["Own it, say you were at a table read",()=>{S.rep+=2;hub()}],["Hide for a week",()=>{S.stress+=5;hub()}]]],
+["A legendary acting coach watches you in a showcase and offers to take you on.",[["Pay for private sessions (−$500)",()=>{S.cash-=500;S.craft+=5;hub()}],["Can’t afford it",()=>{S.stress+=3;hub()}]]],
+["Mom calls: “So when are you coming home?”",[["Reassure her",()=>{S.stress-=2;hub()}],["Let it ring",()=>{S.stress+=6;hub()}]]],
+["The SAG-AFTRA strike vote is next week.",[["Join the picket line",()=>{S.rep+=3;S.cash-=600;S.fame+=1;hub()}],["Keep working",()=>{S.cash+=800;S.rep-=3;S.stress+=4;hub()}]]]];
+
+intro();
+</script>
+</body>
+</html>
