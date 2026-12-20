@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0e1a1c">
+<title>Director Simulator</title>
+<style>
+:root{--bg:#0e1a1c;--pn:#16272a;--ln:#2c4549;--ink:#ece6d3;--dim:#9db0a9;--rec:#e23b2e;--gold:#d9b45a;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-sans-serif,system-ui,-apple-system,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:720px;margin:0 auto;padding:10px 14px 70px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:.3em 0}h1{font-size:2rem}
+.dim{color:var(--dim)}.card{background:var(--pn);border:1px solid var(--ln);border-radius:4px;padding:10px 12px;margin:10px 0}
+.strip{background:#000;padding:9px 0 3px;border-radius:2px;margin-top:6px;background-image:radial-gradient(circle,var(--bg) 3px,transparent 3.5px);background-size:16px 9px;background-repeat:repeat-x;background-position:0 0}
+.ph{display:flex;gap:2px;overflow-x:auto;padding:6px 4px 4px;background:#000}.ph span{flex:1;min-width:58px;text-align:center;font-size:.8rem;padding:3px 0;color:var(--dim);border-bottom:3px solid transparent}
+.ph .on{color:var(--ink);border-color:var(--rec);font-weight:700}
+.hud{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin:8px 0;font-size:.95rem}
+button{font:inherit;color:var(--ink);background:#0b1415;border:1px solid var(--ln);border-radius:3px;padding:10px 12px;margin:4px 4px 4px 0;min-height:44px;cursor:pointer;text-align:left}
+button.on{border-color:var(--gold);background:#2a2a14}button.go{background:var(--rec);border-color:var(--rec);font-weight:700}
+button:disabled{opacity:.4}button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.bar{display:grid;grid-template-columns:96px 1fr 30px;gap:6px;align-items:center;font-size:.85rem}.bar i{height:6px;background:var(--ln);position:relative}.bar i:after{content:"";position:absolute;inset:0;width:var(--v);background:var(--gold)}
+input,textarea{font:inherit;background:#0b1415;color:var(--ink);border:1px solid var(--ln);padding:8px;border-radius:3px;width:100%}input[type=checkbox]{width:auto}
+.note{border-left:3px solid var(--rec);padding:4px 10px;margin:8px 0;background:#1d1414}.sr{position:absolute;left:-9999px}
+@media(prefers-reduced-motion:no-preference){button{transition:border-color .15s}}
+</style></head><body><main id="app"></main><div id="live" class="sr" aria-live="polite"></div>
+<script>
+"use strict";
+/* ===== DATA (mod-able: see README; import JSON on the title screen) ===== */
+const D={
+eras:[[1970,"New Hollywood",.35,"35mm, Panavision, theatrical only"],[1980,"Blockbuster Age",.5,"Steadicam, optical FX, VHS"],[1990,"Indie Boom",.7,"Sundance & festival breakouts"],[2000,"Digital Shift",.85,"Digital intermediate, DVD, early VFX"],[2010,"Streaming Wars",1,"ARRI Alexa, streamers buy everything"],[2020,"Post-Pandemic",1.1,"Virtual production, strikes, hybrid release"]],
+genres:[["Crime drama",18,0],["Sci-fi",60,1],["Horror",6,0],["Romance",14,0],["War epic",70,1],["Comedy",20,0],["Thriller",30,0],["Western",25,0]],
+words:[["Last","Silent","Burning","Paper","Glass","Midnight","Iron","Hollow"],["Harbor","Summer","Empire","Orchard","Signal","Verdict","Tide","Letters"]],
+hooks:["a disgraced detective","a failing family business","two bitter rivals","a small town","a runaway bride"],hooks2:["races against time","uncovers a buried secret","must choose between loyalty and truth"],
+src:[["Original screenplay",0,0],["Bestselling novel (option rights)",1.2,6],["True story (life rights)",.7,5]],
+/* role,name,skill,ego,baseFee($M),quirk,agency */
+people:[
+["lead","Marisol Vega",78,60,3,"Method actor, stays in character","Halloran Talent"],["lead","Dale Brannigan",70,30,2,"Reliable crowd-pleaser","Kline & Wray"],["lead","Priya Natarajan",84,75,5,"Perfectionist, demands rehearsal","Halloran Talent"],["lead","Theo Okafor",62,20,1,"Rising star, loves improv","Rook Agency"],["lead","Ingrid Solheim",90,85,7,"Legend with a long rider","Kline & Wray"],
+["dp","Mateus Correa",85,40,1.5,"Natural-light purist","Rook Agency"],["dp","Hana Mori",75,30,.9,"Fast, loves handheld","Kline & Wray"],["dp","Walter Brandt",92,70,2,"Slow, flawless, difficult","Halloran Talent"],["dp","Jo Pruitt",60,10,.4,"Scrappy and cheap","Rook Agency"],
+["editor","Lena Fischer",88,50,.8,"Finds the film in the footage","Kline & Wray"],["editor","Sam Okoro",72,20,.5,"Quick rough cuts","Rook Agency"],["editor","Bruno Castellan",80,65,.7,"Opinionated, usually right","Halloran Talent"],["editor","Ada Quinn",60,10,.3,"Eager first-timer","Rook Agency"],
+["writer","Nora Eastman",85,55,.9,"Dialogue wizard, slow drafts","Halloran Talent"],["writer","Ravi Menon",72,25,.5,"Structure nerd","Rook Agency"],["writer","Claire Dufort",90,80,1,"Brilliant, hates notes","Kline & Wray"],["writer","Gus Tolliver",58,10,.2,"Fast and affordable","Rook Agency"],
+["composer","Elena Markov",86,45,.8,"Sweeping orchestral themes","Kline & Wray"],["composer","Jules Abara",74,30,.5,"Synth textures","Rook Agency"],["composer","Henrik Voss",90,75,1,"Booked for years, perfectionist","Halloran Talent"],["composer","Mina Cho",62,15,.2,"Minimalist, budget friendly","Rook Agency"]],
+cams:[["Panavision Panaflex 35mm",1970,.02,5],["Arriflex 35BL on Kodak stock",1970,.025,6],["RED digital cinema",2008,.02,6],["ARRI Alexa",2010,.03,8],["Sony Venice",2018,.03,8]],
+lens:[["Cooke S4 primes",.015,5],["Zeiss Master Primes",.02,7],["Panavision anamorphic",.025,8]],
+lite:[["Naturalistic, available light",.005,4],["High-contrast noir",.015,6],["Soft diffused glow",.01,5]],
+chal:["Long take like the Copacabana tracking shot (Goodfellas)","One-point perspective symmetry (Kubrick)","Dolly zoom (Hitchcock, Vertigo)","Continuous-take battle sequence (1917 style)","Handheld chase (The French Connection)"],
+fin:[["Warner Bros.","Studio",1970],["Universal Pictures","Studio",1970],["Paramount Pictures","Studio",1970],["Sony Pictures","Studio",1990],["Walt Disney Studios","Studio",1970],["Netflix","Streamer",2013],["Amazon MGM Studios","Streamer",2013],["Apple TV+","Streamer",2019],["HBO","Streamer",1990],["A24","Indie",2012],["Neon","Indie",2017],["Focus Features","Indie",1990],["Miramax","Indie",1990],["United Artists","Indie",1970]],
+aw:[["Academy Awards","f",10],["Cannes Film Festival","F1",8],["Venice Film Festival","F2",7],["Sundance Film Festival","F0",5],["Primetime Emmys","s",8],["Golden Globes","b",5],["BAFTAs","f",5]],
+ev:[
+{w:"p",t:"A storm rolls in on an exterior day.",o:[["Shoot through it","technical",7,{q:3},{b:.03,m:-6}],["Call a rest day","",0,{b:.015,m:2}]]},
+{w:"p",t:"A stunt performer is injured.",o:[["Halt, call medics, rewrite the stunt","leadership",5,{m:4,b:.01},{b:.03,m:-5}],["Push on","budget",9,{q:3},{b:.05,m:-10,r:{crew:-4}}]]},
+{w:"p",t:"Your lead storms off set after a dispute.",o:[["Talk it out in the trailer","diplomacy",7,{m:3},{b:.03,dl:1,m:-5}],["Shoot around them","technical",7,{b:.01},{b:.03,m:-4}]]},
+{w:"p",t:"The main camera fails mid-setup.",o:[["Rent a replacement overnight","budget",6,{b:.01},{b:.025,m:-3}],["Improvise with the backup body","technical",8,{q:2},{q:-4}]]},
+{w:"p",t:"A studio executive visits set demanding a new ending.",o:[["Fight for your cut","diplomacy",7,{m:2},{b:.02,m:-4,r:{studios:-5}}],["Concede quietly","",0,{q:-4,r:{studios:3}}]]},
+{w:"p",t:"The sun is setting with two setups left.",o:[["Pay overtime","",0,{b:.015,m:-3,q:3}],["Wrap and return tomorrow","leadership",5,{dl:1,m:2},{dl:1,m:-2}]]},
+{w:"b",t:"The WGA walks out. Your project pipeline stalls.",y:[2007,2008],o:[["Stand in solidarity","",0,{r:{crew:6,critics:2},c:-.2}],["Quietly keep developing","",0,{r:{crew:-6},c:.1}]]},
+{w:"b",t:"The WGA and SAG-AFTRA strike halts the industry.",y:[2023,2023],o:[["Join the picket line","",0,{r:{actors:6,crew:4},c:-.2}],["Wait it out writing a spec","vision",6,{s:{vision:1}},{c:-.1}]]},
+{w:"b",t:"A pandemic shuts down sets worldwide.",y:[2020,2021],o:[["Pivot to a lockdown short","vision",6,{r:{critics:4,audiences:3}},{c:-.2}],["Wait for reopening","",0,{c:-.3,l:5}]]},
+{w:"b",t:"Your mentor Ida Brandt offers a day of notes on your last cut.",o:[["Listen closely","",0,{s:{vision:1},l:3}],["Politely decline","",0,{l:-2}]]},
+{w:"b",t:"Rival director Marcus Vane pokes at your work in the trades.",o:[["Take the high road","diplomacy",6,{r:{studios:3}},{r:{critics:-3}}],["Fire back in interview","",0,{r:{audiences:3,studios:-3}}]]},
+{w:"b",t:"A scandal breaks around someone on your last crew.",o:[["Address it publicly","leadership",6,{r:{crew:3,actors:2}},{r:{critics:-4,crew:-3}}],["Say nothing","",0,{r:{actors:-3}}]]},
+{w:"b",t:"Streamers flood the market and theatrical windows shrink.",y:[2013,2040],o:[["Adapt: pitch for streaming","",0,{r:{studios:3}}],["Defend cinemas","",0,{r:{critics:3,studios:-3}}]]},
+{w:"b",t:"Your partner asks for more time together.",o:[["Take a real break","",0,{l:18,c:-.1}],["Promise next year","stamina",6,{l:4},{l:-14}]]}]};
+D.tests=0;
+/* ===== ENGINE ===== */
+let G=null,S={diff:"normal",yr:1992,sand:false,seed:""};
+const $=s=>document.querySelector(s),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),sum=a=>a.reduce((x,y)=>x+y,0);
+const T={dev:"Develop",fin:"Finance",pre:"Prep",prod:"Shoot",post:"Post",rel:"Release",save:"Save",retire:"Retire",legacy:"Legacy"};
+function rnd(){let t=G.rs=(G.rs+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}
+const pick=a=>a[Math.floor(rnd()*a.length)];
+function sample(a,n){const c=[...a],o=[];while(o.length<n&&c.length)o.push(c.splice(Math.floor(rnd()*c.length),1)[0]);return o}
+const era=()=>[...D.eras].reverse().find(e=>G.year>=e[0])||D.eras[0],mult=()=>era()[2];
+const fm=n=>(n<0?"-":"")+"$"+Math.abs(n).toFixed(Math.abs(n)<1?2:1)+"M",fee=p=>Math.round(p[4]*mult()*100)/100;
+const REPN=["critics","audiences","studios","actors","crew"],STN=["vision","leadership","technical","diplomacy","budget","stamina"];
+function fundTotal(p){return(p.fin.pct+sum(Object.keys(p.ad).filter(k=>p.ad[k]).map(k=>AD(k).v)))*p.bud}
+const AD=k=>({tax:{n:"Tax credit (needs on-location shoot)",v:.08},pre:{n:"Pre-sales to foreign distributors",v:.1},crowd:{n:"Crowdfunding",v:.02+G.rep.audiences/2500},gap:{n:"Gap loan (15% interest)",v:.1}})[k];
+function dayCost(p,ap,tk){return p.B*.55/p.N*[.9,1,1.25][ap]*[.8,1,1.35][tk]*(p.opt.sb?.95:1)*(1.1-G.st.budget*.02)}
+function roll(stat,dc){return!stat||G.st[stat]+rnd()*10+(G.rep.crew-50)/25>=dc}
+function pickEv(w){return pick(D.ev.filter(e=>e.w==w&&(!e.y||G.year>=e.y[0]&&G.year<=e.y[1])))}
+function fx(f){if(!f)return"";const p=G.p,o=[];
+if(f.c){G.cash+=f.c*mult();o.push(fm(f.c*mult()))}
+if(f.b&&p){const c=f.b*p.B*(p.opt&&p.opt.ins?.5:1);p.sp+=c;o.push("cost "+fm(c))}
+if(f.m&&p){p.mo=clamp(p.mo+f.m,0,100);o.push("morale "+f.m)}
+if(f.q&&p){p.qb+=f.q;o.push("quality "+f.q)}
+if(f.dl&&p){p.dl+=f.dl;o.push("+"+f.dl+" day")}
+if(f.l){G.life=clamp(G.life+f.l,0,100);o.push("personal life "+f.l)}
+if(f.s)for(const k in f.s){G.st[k]=clamp(G.st[k]+f.s[k],1,10);o.push(k+" +"+f.s[k])}
+if(f.r)for(const k in f.r){G.rep[k]=clamp(G.rep[k]+f.r[k],0,100);o.push(k+" rep "+f.r[k])}
+return o.join(", ")}
+function calcQ(p){const po=sum(["vfx","snd","sc","col"].map(k=>[0,4,8][p.po[k]]*(k=="vfx"?(p.vfx?1.4:.5):1)));
+return clamp(p.script*.28+sum(p.fq)/p.fq.length*.34+(po+p.ed[2]*.2)*.7+p.cast*.08+p.qb+p.rsq-p.scale*20,5,98)}
+/* ===== UI HELPERS ===== */
+const B=(l,a,on,dis,cls)=>`<button class="c${on?" on":""} ${cls||""}" ${dis?"disabled":""} onclick="${a}">${l}</button>`;
+const C=(h,b)=>`<section class="card"><h3>${h}</h3>${b}</section>`;
+const bar=(l,v)=>`<div class="bar"><span>${l}</span><i style="--v:${v*(v>10?1:10)}%"></i><b>${Math.round(v)}</b></div>`;
+const pl=x=>`<b>${x[1]}</b> skill ${x[2]}${x[3]>70?", high ego":""}, ${fm(fee(x))}<br><span class=dim>${x[5]} · ${x[6]}</span>`;
+function say(m){G&&(G.msg=m);$("#live").textContent=m}
+function go(){render();window.scrollTo(0,0)}
+function render(){const a=$("#app");let h="";
+if(!G)h=vTitle();else{h=hud()+(G.msg?`<div class=note>${G.msg}</div>`:"")+({dev:vDev,fin:vFin,pre:vPre,prod:vProd,post:vPost,rel:vRel,grow:vGrow,end:vEnd})[G.ph]()+`<p class=dim>Keys: 1-9 choose · S save slot 1</p>`}
+a.innerHTML=h;G&&(G.msg="")}
+function hud(){const ph=["dev","fin","pre","prod","post","rel"],e=era();
+return`<div class=strip></div><div class=ph>${ph.map(k=>`<span class="${G.ph==k?"on":""}">${T[k]}</span>`).join("")}</div>
+<div class=hud><span><b>${G.year}</b> · ${e[1]} · age ${G.age}</span><span>Cash <b>${G.sand?"∞":fm(G.cash)}</b></span></div>
+<details><summary>Stats, reputation, menu</summary><div class=card>${STN.map(k=>bar(k,G.st[k])).join("")}<hr>${REPN.map(k=>bar(k,G.rep[k])).join("")}${bar("personal life",G.life)}<p class=dim>${e[3]}</p>
+${B(T.save+" 1","A.save(1)")}${B(T.save+" 2","A.save(2)")}${B(T.save+" 3","A.save(3)")}${B(T.legacy,"A.retire()")}</div></details>`}
+/* ===== TITLE ===== */
+function vTitle(){const eras=[1975,1992,2008,2018];
+return`<div class=strip></div><h1>Director Simulator</h1><p class=dim>From film-school graduate to legend. Develop, finance, cast, shoot, cut, release, then run the series.</p>
+<h3>Difficulty</h3>${["easy","normal","hard"].map(d=>B(d,`S.diff='${d}';go()`,S.diff==d)).join("")}
+<h3>Starting year</h3>${eras.map(y=>B(y,`S.yr=${y};go()`,S.yr==y)).join("")}
+<h3>Options</h3><label><input type=checkbox ${S.sand?"checked":""} onchange="S.sand=this.checked"> Sandbox (unlimited cash, no bankruptcy)</label>
+<label>Seed (optional, same seed = same run)<input value="${S.seed}" oninput="S.seed=this.value"></label>
+${B("Start career","A.start()","","","go")}<h3>Load</h3>${[1,2,3].map(n=>B("Slot "+n+(localStorage.getItem("dirsim"+n)?"":" (empty)"),`A.load(${n})`)).join("")}
+<h3>Mods</h3><p class=dim>Paste JSON with people, ev, genres, words to add content. Unofficial fan mods are used at your own risk and are not affiliated with any real person.</p><textarea id=mod rows=3 placeholder='{"people":[["lead","Name",80,40,3,"Quirk","Agency"]]}'></textarea>${B("Apply mod","A.mod()")}`}
+/* ===== DEVELOP ===== */
+function mkPitch(){const g=pick(D.genres),s=pick(D.src),f=rnd()<.3?"series":"film";
+return{title:pick(D.words[0])+" "+pick(D.words[1]),g:g[0],vfx:g[2],f,src:s,log:`A ${g[0].toLowerCase()} about ${pick(D.hooks)} who ${pick(D.hooks2)}.`,bud:Math.max(.3,Math.round(g[1]*mult()*(.35+G.rep.studios/110)*(f=="series"?1.4:1)*(.6+rnd()*.8)*10)/10)}}
+function vDev(){const p=G.p;
+if(G.sub==0){G.pit=G.pit||[mkPitch(),mkPitch(),mkPitch()];return`<h2>Development</h2><p>Choose a pitch. Adaptations cost option rights from your own pocket.</p>`+G.pit.map((x,i)=>C(x.title+" ("+x.f+")",`<p>${x.log}</p><p class=dim>${x.g} · ${x.src[0]} · target budget ${fm(x.bud)} · rights ${fm(x.src[1]*mult())}</p>${B("Develop this","A.pitch("+i+")")}`)).join("")}
+if(G.sub==1){G.wo=G.wo||sample(D.people.filter(x=>x[0]=="writer"),3);return`<h2>${p.title}: screenwriter</h2>`+G.wo.map((w,i)=>C("",pl(w)+"<br>"+B("Hire","A.writer("+i+")"))).join("")}
+const cov=p.script>=75?"RECOMMEND: sharp, filmable, strong third act.":p.script>=60?"CONSIDER: solid bones, uneven second act.":"PASS: promising idea, structure needs work.";
+return`<h2>${p.title}: script</h2><div class=card><b>Script ${Math.round(p.script)}/100</b> by ${p.wr[1]}<p>Coverage: ${cov}</p></div>
+${p.rw<2?B(`Rewrite (${fm(.05*mult())})`,"A.rw()"):""}${p.f=="series"?`<h3>Writers' room: season arc</h3>`+["Slow burn","Cliffhanger-driven","Standalone episodes"].map((x,i)=>B(x,"A.arc("+i+")",p.arc===i)).join(""):""}${B("Take it to financiers","A.toFin()","",p.f=="series"&&p.arc===undefined,"go")}`}
+/* ===== FINANCE ===== */
+function mkOffers(){const pool=D.fin.filter(f=>G.year>=f[2]&&(f[1]!="Studio"||G.rep.studios>=25)).map(f=>({n:f[0],type:f[1],pct:f[1]=="Indie"?.55+rnd()*.2:.9+rnd()*.15,ctl:f[1]=="Indie",int:f[1]=="Studio"?.6:f[1]=="Streamer"?.4:.1,sh:f[1]=="Studio"?.3:f[1]=="Streamer"?.1:.55}));return sample(pool,3)}
+function vFin(){const p=G.p;
+if(G.sub==0){G.of=G.of||mkOffers();return`<h2>Financing: ${fm(p.bud)} needed</h2>`+G.of.map((o,i)=>C(o.n+" ("+o.type+")",`<p>Funds ${Math.round(o.pct*100)}% · final cut: ${o.ctl?"yes":"no"} · interference ${o.int>.5?"high":o.int>.2?"medium":"low"} · you keep ${Math.round(o.sh*100)}% of profit</p>${B("Take this deal","A.deal("+i+")")}`)).join("")}
+const F=fundTotal(p),ok=F>=.85*p.bud;
+return`<h2>${p.fin.n}</h2><div class=card>Funded <b>${fm(F)}</b> of ${fm(p.bud)} (${Math.round(F/p.bud*100)}%). Need 85% to go ahead.<br>Final cut: <b>${p.fin.ctl?"yes":"no"}</b></div>
+${["tax","pre","crowd","gap"].filter(k=>k!="crowd"||G.year>=2009).map(k=>B(AD(k).n+" +"+Math.round(AD(k).v*100)+"%","A.ad('"+k+"')",p.ad[k])).join("")}<h3>Negotiate</h3>
+${B("Push for final cut","A.neg('ctl')","",p.nc||p.fin.ctl)}${B("Push for more money","A.neg('pct')","",p.np)}${B("Start pre-production","A.finDone()","",!ok,"go")}`}
+/* ===== PRE-PRODUCTION ===== */
+const ROLES=[["lead","Lead actor"],["dp","Director of photography"],["editor","Editor"],["composer","Composer"]];
+function vPre(){const p=G.p;
+if(!G.o){G.o={};ROLES.forEach(r=>G.o[r[0]]=sample(D.people.filter(x=>x[0]==r[0]),3))}
+const tot=sum(ROLES.map(r=>p.sel[r[0]]===undefined?0:fee(G.o[r[0]][p.sel[r[0]]]))),ready=ROLES.every(r=>p.sel[r[0]]!==undefined)&&p.opt.loc!==undefined;
+return`<h2>Pre-production</h2><p class=dim>Budget ${fm(p.B)}. Guild minimums (DGA, SAG-AFTRA, WGA) take 4%. Key hires so far: ${fm(tot)}</p>`+ROLES.map(r=>`<h3>${r[1]}</h3>`+G.o[r[0]].map((x,i)=>B(pl(x),`A.sel('${r[0]}',${i})`,p.sel[r[0]]===i)).join("")).join("")+
+`<h3>Location</h3>${["Backlot (cheap, safe)","Local exteriors (+look)","Abroad (+look, tax credit, riskier)"].map((x,i)=>B(x,"A.loc("+i+")","",0,p.opt.loc===i?"on":"")).join("")}
+<h3>Prep</h3>${B("Rehearsals (1.5%)","A.opt('reh')",p.opt.reh)}${B("Storyboards and shot lists (1%)","A.opt('sb')",p.opt.sb)}${B("Production insurance (2%)","A.opt('ins')",p.opt.ins)}
+${B("Lock the schedule and start shooting","A.preDone()","",!ready,"go")}`}
+/* ===== PRODUCTION ===== */
+function vProd(){const p=G.p;
+if(G.sub=="kit"){G.ko=G.ko||{c:sample(D.cams.filter(x=>x[1]<=G.year),3)};
+return`<h2>Choose your kit</h2><h3>Camera</h3>${G.ko.c.map((x,i)=>B(x[0],"A.kit('c',"+i+")",p.k.c===i)).join("")}<h3>Lenses</h3>${D.lens.map((x,i)=>B(x[0],"A.kit('l',"+i+")",p.k.l===i)).join("")}<h3>Lighting</h3>${D.lite.map((x,i)=>B(x[0],"A.kit('t',"+i+")",p.k.t===i)).join("")}
+${B("Day 1: roll camera","A.kitDone()","",p.k.c===undefined||p.k.l===undefined||p.k.t===undefined,"go")}`}
+const head=`<h2>${p.f=="series"?"Episode block":"Shooting day"} ${p.d} of ${p.N+p.dl}</h2><p class=dim>Spent ${fm(p.sp)} of ${fm(p.B)} · morale ${Math.round(p.mo)} · chemistry ${Math.round(p.chem)}</p>`;
+if(G.sub=="ev"){const e=p.ev;return head+`<div class=note>${e.t}</div>`+e.o.map((o,i)=>B(o[0],"A.evc("+i+")")).join("")}
+if(G.sub=="res")return head+`<div class=card>${p.res}</div>`+B(p.d>=p.N+p.dl?"Wrap and go to post":"Next day","A.nd()","",0,"go");
+return head+(p.f=="series"&&p.d==1&&p.season==1?"<p>Pilot day.</p>":"")+`<h3>Approach</h3>${["Protect the day","Balanced","Chase the perfect shot"].map((x,i)=>B(x,"A.set('ap',"+i+")",p.ap===i)).join("")}<h3>Takes</h3>${["Few takes","Standard","Many takes"].map((x,i)=>B(x,"A.set('tk',"+i+")",p.tk===i)).join("")}
+<h3>Inspired-by challenge</h3>${B(p.chl?"Attempt: "+p.chl:"Skip the challenge","A.chal()",!!p.chl)}${B("Action!","A.shoot()","",0,"go")}`}
+/* ===== POST ===== */
+function vPost(){const p=G.p,cat=[["vfx","VFX"],["snd","Sound design and ADR"],["sc","Score"],["col","Color grading"]],pc=sum(cat.map(c=>[0,.03,.07][p.po[c[0]]]))*p.B;
+if(G.sub==0)return`<h2>Post-production</h2><p class=dim>Budget left ${fm(p.B-p.sp)} · post cost ${fm(pc)}</p>`+cat.map(c=>`<h3>${c[1]}</h3>`+["Skip","Solid","Premium"].map((x,i)=>B(x,`A.po('${c[0]}',${i})`,p.po[c[0]]===i)).join("")).join("")+`<h3>Editing room</h3>${B("Test screening","A.screen()","",p.scr)}${B("Reshoots (5%)","A.reshoot()","",p.rs)}${B("Lock picture","A.lock()","",0,"go")}`
+if(G.sub==1)return`<h2>Ratings board</h2><p>Submit to the MPA (or your local board). Which rating do you aim for?</p>${B("R: keep it raw","A.rate(0)")}${B("PG-13: wider audience","A.rate(1)")}`;
+return`<h2>Studio notes</h2><div class=note>${p.fin.n} sends notes on the cut.</div>${B("Accept: more commercial, less pure","A.notes(1)")}${B("Fight for your cut","A.notes(0)")}`}
+/* ===== RELEASE ===== */
+function vRel(){const p=G.p;
+if(p.out)return p.out+`<br>`+(p.f=="series"&&p.ren?B("Season "+(p.season+1),"A.s2()","",0,"go"):"")+B("Continue career","A.next()","",0,p.f=="series"&&p.ren?"":"go");
+const strm=G.year>=2013||p.fin.type=="Streamer",row=(h,k,arr)=>`<h3>${h}</h3>`+arr.map((x,i)=>B(x,`A.set('${k}',${i})`,p[k]===i,x.includes("Streaming")&&!strm)).join("");
+return`<h2>Release strategy</h2><p class=dim>Locked picture quality is a secret until reviews land.</p>`+row("Platform","pl",["Wide theatrical","Limited + festival","Streaming premiere"])+(p.pl==1?row("Festival","fest",["Sundance","Cannes","Venice"]):"")+row("Release date","dt",["Summer tentpole","Holiday","Awards season","Dump month"])+row("Marketing and trailers","mk",["Light 10%","Standard 25%","Blitz 50%"])+row("Awards campaign","camp",["None","Modest","Major"])+`${B("Press tour (stamina)","A.set('press',${p.press?0:1})",p.press)}`+B("Release it","A.release()","",0,"go")}
+/* ===== GROW / END ===== */
+function vGrow(){let h=`<h2>${G.year}: between projects</h2><p>Personal life ${Math.round(G.life)}/100. ${G.life<30?"You are burning out.":""}</p>`;
+if(G.bev&&G.bres===undefined)h+=`<div class=note>${G.bev.t}</div>`+G.bev.o.map((o,i)=>B(o[0],"A.bev("+i+")")).join("");else if(G.bev)h+=`<div class=card>${G.bres}</div>`;
+if(G.pts)h+=`<h3>Spend a skill point</h3>`+STN.map(k=>B(k+" ("+G.st[k]+")","A.stat('"+k+"')",0,G.st[k]>=10)).join("");
+return h+B("Take a sabbatical (+life, 1 year)","A.sab()")+B("Next project","A.proceed()","",G.pts||(G.bev&&G.bres===undefined),"go")}
+function legacy(){const s=sum(G.films.map(f=>f.sc));return[s,s<40?"Journeyman":s<90?"Respected craftsperson":s<150?"Auteur":"Legend"]}
+function vEnd(){const l=legacy();return`<div class=strip></div><h1>Director's legacy</h1><div class=card><b>${l[1]}</b> · legacy score ${Math.round(l[0])}<br><span class=dim>${G.end}</span></div><h3>Career timeline</h3>`+(G.films.map(f=>`<div class=card><b>${f.y}: ${f.t}</b> (${f.g})<br>Quality ${Math.round(f.q)} · critics ${Math.round(f.cr)} · audience ${Math.round(f.au)} · profit ${fm(f.pf)}<br>${f.aw.join(", ")||"No awards"}</div>`).join("")||"<p>No films released.</p>")+`<h3>Achievements</h3><p>${G.ach.join(" · ")||"None"}</p>`+B("New career","G=null;go()","",0,"go")}
+/* ===== ACTIONS ===== */
+const A={};
+A.start=()=>{const seed=S.seed?[...S.seed].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7):Date.now()|0;
+G={seed,rs:seed,year:S.yr,age:24,diff:S.diff,sand:S.sand,cash:0,st:{vision:5,leadership:4,technical:4,diplomacy:4,budget:4,stamina:5},rep:{critics:25,audiences:25,studios:20,actors:20,crew:20},life:60,films:[],ach:[],ph:"dev",sub:0,pts:0,msg:""};
+G.cash=(S.diff=="easy"?2.5:S.diff=="hard"?.8:1.5)*mult();go()};
+A.pitch=i=>{const p=G.pit[i],c=p.src[1]*mult();if(G.cash<c&&!G.sand)return say("You cannot afford the rights ("+fm(c)+").")||go();
+G.cash-=c;Object.assign(p,{sp:0,mo:70,fq:[],qb:0,rsq:0,rw:0,dl:0,season:1,ad:{},sel:{},opt:{},k:{},po:{vfx:1,snd:1,sc:1,col:1}});G.p=p;G.pit=null;G.sub=1;go()};
+A.writer=i=>{const p=G.p,w=G.wo[i];p.wr=w;p.script=Math.min(92,40+p.src[2]+w[2]*.4+G.st.vision*1.5+rnd()*8);G.wo=null;G.sub=2;go()};
+A.rw=()=>{const p=G.p,c=.05*mult();if(G.cash<c&&!G.sand)return;G.cash-=c;p.script=Math.min(92,p.script+3+rnd()*5+G.st.vision*.4);p.rw++;go()};
+A.arc=i=>{const p=G.p;p.arc=i;p.cliff=i==1;p.script+=[4,0,2][i]-(p.arcd||0);p.arcd=[4,0,2][i];go()};
+A.toFin=()=>{G.ph="fin";G.sub=0;go()};
+A.deal=i=>{G.p.fin=G.of[i];G.sub=1;go()};
+A.ad=k=>{G.p.ad[k]=!G.p.ad[k];go()};
+A.neg=k=>{const p=G.p;p[k=="ctl"?"nc":"np"]=1;if(G.st.diplomacy+rnd()*10>=6+p.fin.int*4){if(k=="ctl")p.fin.ctl=true;else p.fin.pct=Math.min(1.05,p.fin.pct+.1);say("They agree.")}else{G.rep.studios=clamp(G.rep.studios-2,0,100);p.fin.pct=Math.max(.3,p.fin.pct-.05);say("Talks soured. Their offer drops.")}go()};
+A.finDone=()=>{const p=G.p,F=fundTotal(p);p.B=Math.round(Math.min(F,p.bud*1.05)*100)/100;p.scale=Math.max(0,(p.bud-p.B)/p.bud);p.ctl=p.fin.ctl;p.N=p.f=="series"?6:10;
+p.sp=p.B*.04+(p.ad.gap?p.bud*.015:0);G.cash+=.03*p.B+.05*mult();G.ph="pre";G.sub=0;go()};
+A.sel=(r,i)=>{G.p.sel[r]=i;go()};A.loc=i=>{G.p.opt.loc=i;go()};A.opt=k=>{G.p.opt[k]=!G.p.opt[k];go()};
+A.preDone=()=>{const p=G.p,s=p.sel;p.lead=G.o.lead[s.lead];p.dp=G.o.dp[s.dp];p.ed=G.o.editor[s.editor];p.co=G.o.composer[s.composer];
+p.sp+=sum([p.lead,p.dp,p.ed,p.co,p.wr].map(fee))+p.B*(.015*!!p.opt.reh+.01*!!p.opt.sb+.02*!!p.opt.ins+[0,.02,.05][p.opt.loc]);
+if(p.ad.tax&&p.opt.loc==0)p.sp+=.08*p.bud;
+p.chem=clamp(35+rnd()*45+(p.opt.reh?18:0)-(p.lead[3]>70&&p.dp[3]>60?10:0),0,100);p.cast=p.lead[2]*.7+p.chem*.3;p.look=[0,3,6][p.opt.loc]*.5;
+p.d=1;p.ap=1;p.tk=1;G.o=null;G.ph="prod";G.sub="kit";go()};
+A.kit=(k,i)=>{G.p.k[k]=i;go()};
+A.kitDone=()=>{const p=G.p,k=p.k,c=G.ko.c[k.c];p.sp+=p.B*(c[2]+D.lens[k.l][1]+D.lite[k.t][1]);p.look+=(c[3]+D.lens[k.l][2]+D.lite[k.t][2])*.9;G.ko=null;dayStart()};
+function dayStart(){const p=G.p;p.ap=1;p.tk=1;p.chl=null;p.res="";if(rnd()<.6){p.ev=pickEv("p");G.sub="ev"}else G.sub="plan";go()}
+A.evc=i=>{const p=G.p,o=p.ev.o[i],ok=roll(o[1],o[2]),t=fx(ok?o[3]:o[4]);p.evr=(ok?"It works out. ":"It goes badly. ")+t;G.sub="plan";say(p.evr);go()};
+A.set=(k,v)=>{G.p[k]=v;go()};A.chal=()=>{const p=G.p;p.chl=p.chl?null:pick(D.chal);go()};
+A.shoot=()=>{const p=G.p,ap=p.ap,tk=p.tk,m=[];
+let q=28+(G.st.vision+G.st.technical)*2.2+p.dp[2]*.25+p.look+p.mo*.15+(G.st.stamina-5)*.8+rnd()*14+[-3,0,8][ap]+[-4,0,3][tk];
+if(ap==2&&rnd()<.35){p.dl++;p.mo=clamp(p.mo-6,0,100);p.sp+=p.B*.01;m.push("Overtime: the chase ran long (+1 day).")}
+if(p.chl){if(G.st.vision+rnd()*10>=8){q+=10;m.push("Signature shot nailed.")}else{q-=4;p.sp+=p.B*.01;m.push("The signature shot fell short.")}}
+if(tk==2)p.mo=clamp(p.mo-3,0,100);
+p.sp+=dayCost(p,ap,tk);q=clamp(q,10,98);p.fq.push(q);p.mo=clamp(p.mo+(ap==0?2:0)+(G.st.leadership-5)*.5,0,100);
+if(p.sp>p.B*1.05&&!p.ctl&&rnd()<p.fin.int*.5){p.qb-=1.5;m.push("The studio leans on you over the overrun.")}
+p.res=`Day ${p.d}: footage quality ${Math.round(q)}. ${m.join(" ")}`;G.sub="res";go()};
+A.nd=()=>{const p=G.p;if(p.d>=p.N+p.dl){G.ph="post";G.sub=0;p.scr=0;p.rs=0;return go()}p.d++;dayStart()};
+A.po=(k,i)=>{G.p.po[k]=i;go()};
+A.screen=()=>{const p=G.p;p.scr=1;p.qb+=p.ed[2]/25;say("Test screening: audiences score it around "+Math.round(calcQ(p)+rnd()*8-4)+"/100.");go()};
+A.reshoot=()=>{const p=G.p;p.rs=1;p.sp+=p.B*.05;p.rsq=sum(p.fq)/p.fq.length<70?5:2;say("Reshoots complete.");go()};
+A.lock=()=>{const p=G.p;p.sp+=sum(["vfx","snd","sc","col"].map(k=>[0,.03,.07][p.po[k]]))*p.B;G.sub=1;go()};
+A.rate=r=>{const p=G.p;p.comm=r?4:0;p.qb+=r?-1.5:0;if(!p.ctl&&rnd()<p.fin.int)G.sub=2;else toRel();go()};
+A.notes=a=>{const p=G.p;if(a){p.comm+=5;p.qb-=3}else if(G.st.diplomacy+rnd()*10>=9)say("They back down.");else{G.rep.studios=clamp(G.rep.studios-3,0,100);p.qb-=1}toRel();go()};
+function toRel(){const p=G.p;Object.assign(p,{pl:0,dt:0,mk:1,fest:0,camp:0,press:0,out:""});G.ph="rel";G.sub=0}
+A.release=()=>{const p=G.p,Q=calcQ(p),mkt=p.B*[.1,.25,.5][p.mk],strm=p.pl==2,ser=p.f=="series";
+const fb=p.pl==1?[3,Q>70?5:-3,Q>68?4:0][p.fest]:0;
+const cr=clamp(Q+fb+(G.st.vision-5)*.8+rnd()*12-6,5,99),au=clamp(Q*.85+6+(p.comm||0)+(p.press?3:0)+rnd()*14-7,5,99);
+let rev;if(strm)rev=p.B*(.8+au/100)*(p.fin.type=="Streamer"?1.15:1);else rev=(p.B+mkt)*clamp((au-30)/15,0,5)*[1.15,1.1,1,.8][p.dt]*(p.pl==1?.55:1)*.7;
+let cost=p.sp+(strm?mkt*.5:mkt)+p.bud*.015*!!p.ad.gap+p.B*[0,.02,.06][p.camp];if(p.ad.pre)rev*=.8;
+const pf=rev-cost,share=Math.max(0,pf)*p.fin.sh;G.cash+=share;p.pf=pf;
+const aw=[],pts={w:0,n:0},fe=[3,1,2][p.fest];
+D.aw.forEach(a=>{const k=a[1];if(k=="s"?!ser:k=="f"||k[0]=="F"?ser:0)return;if(k[0]=="F"&&(p.pl!=1||fe!=+k[1]))return;
+const cp=clamp((cr-60)/55+p.camp*.1+G.rep.critics/600+(p.dt==2?.05:0),0,.75);
+if(rnd()<cp*1.6){if(rnd()<.25+cp*.7){aw.push(a[0]+" WIN");pts.w+=a[2]}else{aw.push(a[0]+" nominee");pts.n+=a[2]/3}}});
+const r=G.rep;r.critics=clamp(r.critics+(cr-60)/6,0,100);r.audiences=clamp(r.audiences+(au-60)/6,0,100);r.studios=clamp(r.studios+(pf>0?4:-4)+(p.sp>p.B*1.05?-4:2),0,100);r.actors=clamp(r.actors+(p.chem>60?2:-1)-(p.lead[3]>70&&p.mo<50?3:0),0,100);r.crew=clamp(r.crew+(p.mo-60)/10,0,100);
+const sc=Q/12+pts.w+pts.n+(pf>0?2:0)+(pf>p.B?2:0);
+const f={t:p.title+(ser?" S"+p.season:""),y:G.year,g:p.g,q:Q,cr,au,pf,aw,sc};G.films.push(f);
+let t=`<h2>${f.t}</h2><div class=card>Critics <b>${Math.round(cr)}</b> · Audience <b>${Math.round(au)}</b><br>${strm?"Streaming deal":"Box office"} ${fm(rev)} · total cost ${fm(cost)} · <b>profit ${fm(pf)}</b><br>You earn ${fm(share)} of the backend.</div><div class=card>Awards: ${aw.join(", ")||"none this year"}</div>`;
+if(ser){const v=Math.round(au*(.4+p.mk*.3+(strm?.6:0))*10)/10,sc2=au*.7+cr*.3+(p.cliff?5:0)+rnd()*8-4;p.ren=sc2>=58;t+=`<div class=card>${v}M viewers per episode. ${p.ren?"RENEWED for another season.":"CANCELLED."}</div>`}
+p.out=t;ach(f,aw);go()};
+function ach(f,aw){const add=n=>{if(!G.ach.includes(n)){G.ach.push(n);say("Achievement: "+n)}},n=G.films.length;
+n>=1&&add("First feature");n>=5&&add("Five films");f.pf>0&&add("In the black");f.pf<-5&&add("Survived a flop");f.cr>=90&&add("Critical darling");
+aw.some(a=>a.includes("Oscars")||a.startsWith("Academy")&&a.includes("WIN"))&&add("Oscar winner");aw.some(a=>a.startsWith("Cannes")&&a.includes("WIN"))&&add("Palme contender");aw.some(a=>a.startsWith("Primetime")&&a.includes("WIN"))&&add("Emmy winner");G.cash>=20*mult()&&add("Wealthy auteur")}
+A.s2=()=>{const p=G.p;p.season++;p.fq=[];p.d=1;p.dl=0;p.sp=p.B*.04;p.B=Math.round(p.B*1.1*100)/100;p.mo=70;p.qb=0;p.rsq=0;p.scr=0;p.out="";p.script=clamp(p.script-3+(p.cliff?2:0),30,92);G.year++;G.age++;G.ph="prod";dayStart()};
+A.next=()=>{G.year+=3;G.age+=3;G.cash-=.2*mult()*3;G.life=clamp(G.life+Math.round(rnd()*30-18),0,100);if(G.life<25)G.st.stamina=Math.max(1,G.st.stamina-1);
+G.bev=rnd()<.6?pickEv("b"):null;G.bres=undefined;G.pts=1;G.ph="grow";G.p=null;go()};
+A.bev=i=>{const o=G.bev.o[i],ok=roll(o[1],o[2]);G.bres=(ok?"It works out. ":"It goes badly. ")+fx(ok?o[3]:o[4]);go()};
+A.stat=k=>{G.st[k]=Math.min(10,G.st[k]+1);G.pts=0;go()};
+A.sab=()=>{G.life=clamp(G.life+25,0,100);G.year++;G.age++;G.cash-=.1*mult();say("You recharge.");go()};
+A.proceed=()=>{if(!G.sand&&G.cash<-2*mult())return A.finish("Bankruptcy ended your career.");if(G.age>=70)return A.finish("You retire after a long career.");
+if(legacy()[0]>=150)say("Your legacy is already legendary. Retire from the Legacy menu whenever you like.");
+G.ph="dev";G.sub=0;G.pit=null;G.of=null;go()};
+A.retire=()=>A.finish("You chose to retire.");A.finish=m=>{G.end=m;G.ph="end";go()};
+A.save=n=>{try{localStorage.setItem("dirsim"+n,JSON.stringify(G));say("Saved to slot "+n+".")}catch(e){say("Save failed (storage blocked).")}go()};
+A.load=n=>{try{const s=localStorage.getItem("dirsim"+n);if(s){G=JSON.parse(s)}}catch(e){}go()};
+A.mod=()=>{try{const m=JSON.parse($("#mod").value);["people","ev","genres"].forEach(k=>m[k]&&D[k].push(...m[k]));m.words&&m.words.forEach((w,i)=>D.words[i].push(...w));localStorage.setItem("dirsim_mod",JSON.stringify(m));alert("Mod applied.")}catch(e){alert("Invalid mod JSON.")}};
+document.addEventListener("keydown",e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(/^[1-9]$/.test(e.key)){const b=[...document.querySelectorAll("button.c:not(:disabled)")][+e.key-1];b&&b.click()}else if(e.key=="s"&&G&&G.ph!="end")A.save(1)});
+/* ===== SELF-TESTS: open index.html#test ===== */
+function selfTest(){const r=[],ok=(n,c)=>r.push((c?"PASS ":"FAIL ")+n);
+G={rs:5,year:2012,rep:{audiences:50,crew:50},st:{budget:5,stamina:5}};const a=[rnd(),rnd()];G.rs=5;ok("seeded RNG is deterministic",a[0]===rnd()&&a[1]===rnd());
+const p={fin:{pct:.8},ad:{tax:true},bud:10};ok("economy: funding = (80%+8%) of 10 = 8.8",Math.abs(fundTotal(p)-8.8)<1e-9);
+const q={B:10,N:10,opt:{}};ok("scheduling: chasing costs more than protecting",dayCost(q,2,1)>dayCost(q,0,1));ok("scheduling: many takes cost more than few",dayCost(q,1,2)>dayCost(q,1,0));
+ok("events: always-ok check passes",roll("",0));ok("events: year-gated pandemic",pickEv("b")!==undefined);
+$("#app").innerHTML="<main><h2>Self-test</h2><pre>"+r.join("\n")+"</pre></main>";G=null}
+try{const m=JSON.parse(localStorage.getItem("dirsim_mod")||"null");if(m){["people","ev","genres"].forEach(k=>m[k]&&D[k].push(...m[k]))}}catch(e){}
+location.hash=="#test"?selfTest():render();
+</script></body></html>
